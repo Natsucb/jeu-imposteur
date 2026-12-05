@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeu de l'imposteur</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Rubik:wght@400;500;700&display=swap">
+<style>
+/* VOICE: soirée en famille, joueur, un peu mystérieux.
+   IDEA: une carte secrète glissée sous enveloppe scellée, qu'on retourne en cachette.
+   PICTURE: la carte du joueur, grande, avec un cachet de cire rouge.
+   COLOUR and TYPE: encre nuit #14121a, rouge cire #c8102e, papier #f6efe3, accent jaune #ffc93c ; Archivo Black + Rubik.
+   LAYOUT: une colonne centrée façon appli, gros boutons au pouce. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f6efe3,#14121a);--ink:light-dark(#1b1820,#f4ede2);--soft:light-dark(#6b6370,#a59dab);
+  --panel:light-dark(#fffaf2,#1f1c27);--line:light-dark(#e3d8c6,#33303d);--red:#c8102e;--red2:#9e0b23;--gold:#ffc93c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+.wrap{max-width:520px;margin:0 auto;padding:20px 18px 48px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:18px;cursor:pointer}
+.seal{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ec3a52,var(--red) 55%,var(--red2));display:grid;place-items:center;color:#fff;font:20px "Archivo Black";box-shadow:0 3px 0 var(--red2),0 6px 14px #c8102e55;flex:none}
+h1{font:28px/1.05 "Archivo Black",sans-serif;margin:0}
+h2{font:24px/1.1 "Archivo Black",sans-serif;margin:6px 0 14px;text-wrap:balance}
+.sub{color:var(--soft);font-size:14px;margin:2px 0 0}
+.view{display:none}.view.on{display:block;animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+@media(prefers-reduced-motion:reduce){.view.on{animation:none}.card{transition:none!important}}
+button,input{font:inherit;color:inherit}
+.btn{display:block;width:100%;min-height:56px;border:0;border-radius:16px;padding:14px 18px;font-weight:700;font-size:18px;cursor:pointer;margin-top:12px;background:var(--panel);border:2px solid var(--line)}
+.btn.main{background:var(--red);color:#fff;border-color:var(--red);box-shadow:0 4px 0 var(--red2)}
+.btn.main:active{transform:translateY(3px);box-shadow:0 1px 0 var(--red2)}
+.btn.ghost{background:transparent;font-size:16px;min-height:48px}
+.btn:focus-visible,.chip:focus-visible,.num:focus-visible,input:focus-visible,.card:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.hero{background:var(--ink);color:var(--bg);border-radius:24px;padding:26px 22px;position:relative;overflow:hidden;margin-bottom:6px}
+.hero p{margin:8px 0 0;max-width:30ch;opacity:.85}
+.hero .big{font:34px/1.02 "Archivo Black";margin:0;max-width:11ch}
+.hero svg{position:absolute;right:-18px;bottom:-14px;width:150px;height:150px}
+.field{background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:14px 16px;margin-top:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.lbl{font-weight:700}.hint{color:var(--soft);font-size:14px}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-size:22px;font-weight:700;cursor:pointer}
+.step output{min-width:2.2ch;text-align:center;font:24px "Archivo Black"}
+.switch{width:58px;height:34px;border-radius:20px;border:0;background:var(--line);position:relative;cursor:pointer;flex:none}
+.switch::after{content:"";position:absolute;top:4px;left:4px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 3px #0004}
+.switch[aria-checked=true]{background:var(--red)}.switch[aria-checked=true]::after{left:28px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{border:2px solid var(--line);background:var(--bg);border-radius:30px;padding:9px 14px;min-height:44px;cursor:pointer;font-weight:500}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.code{font:clamp(38px,12vw,56px)/1 "Archivo Black";letter-spacing:.06em;text-align:center;background:var(--panel);border:3px dashed var(--red);border-radius:20px;padding:22px 10px;margin:8px 0 4px;user-select:all}
+input.codein{width:100%;font:30px "Archivo Black";text-transform:uppercase;letter-spacing:.12em;text-align:center;padding:14px;border-radius:16px;border:2px solid var(--line);background:var(--panel)}
+.err{color:var(--red);font-weight:700;min-height:1.5em;margin:8px 0 0}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:8px}
+.num{aspect-ratio:1;border-radius:16px;border:2px solid var(--line);background:var(--panel);font:26px "Archivo Black";cursor:pointer}
+.num:active{background:var(--red);color:#fff}
+.meta{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.pill{background:var(--ink);color:var(--bg);border-radius:20px;padding:4px 12px;font-weight:700;font-size:14px;white-space:nowrap}
+.card{position:relative;margin:14px 0 8px;min-height:300px;border-radius:24px;cursor:pointer;user-select:none;-webkit-user-select:none;
+  background:var(--ink);color:var(--bg);display:grid;place-items:center;text-align:center;padding:30px 20px;overflow:hidden;
+  box-shadow:0 10px 30px #0003;transition:background .25s,color .25s;border:0;width:100%}
+.card::before{content:"";position:absolute;inset:12px;border:2px solid currentColor;border-radius:16px;opacity:.18;pointer-events:none}
+.card .who{font:15px Rubik;font-weight:700;opacity:.7;margin-bottom:6px}
+.card .w{font:clamp(34px,11vw,52px)/1.05 "Archivo Black";overflow-wrap:anywhere}
+.card .tap{font-size:15px;opacity:.75;margin-top:14px}
+.card .wax{width:86px;height:86px;margin:0 auto 14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ef4a60,var(--red) 55%,var(--red2));display:grid;place-items:center;font:38px "Archivo Black";color:#fff;box-shadow:0 4px 0 var(--red2)}
+.card.open{background:var(--panel);color:var(--ink);border:3px solid var(--red)}
+.card.white.open{border-color:var(--gold)}
+.note{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:12px 16px;margin-top:12px}
+.note b{color:var(--red)}
+.res{list-style:none;padding:0;margin:10px 0 0}
+.res li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.tag{font-weight:700;white-space:nowrap}.tag.i{color:var(--red)}.tag.m{color:#b8860b}
+details{margin-top:18px;background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:4px 16px}
+summary{cursor:pointer;font-weight:700;padding:12px 0;min-height:44px}
+details ol{padding-left:20px;margin:0 0 14px}details li{margin-bottom:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two .btn{margin-top:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header id="home-link"><div class="seal">?</div><div><h1>L'imposteur</h1><p class="sub">Chacun son mot, chacun son téléphone</p></div></header>
+
+<!-- ACCUEIL -->
+<section class="view on" id="v-home">
+  <div class="hero">
+    <p class="big">Qui n'a pas le même mot ?</p>
+    <p>Une personne crée la partie, les autres entrent le code. Personne ne voit le mot des autres.</p>
+    <svg viewBox="0 0 100 100" aria-hidden="true"><rect x="18" y="14" width="56" height="76" rx="8" fill="#c8102e" transform="rotate(12 46 52)"/><rect x="26" y="10" width="56" height="76" rx="8" fill="#f6efe3" transform="rotate(-6 54 48)"/><circle cx="54" cy="48" r="13" fill="#c8102e"/><text x="54" y="55" font-family="Archivo Black" font-size="18" fill="#fff" text-anchor="middle">?</text></svg>
+  </div>
+  <button class="btn main" id="go-create">Créer une partie</button>
+  <button class="btn" id="go-join">Rejoindre avec un code</button>
+  <button class="btn ghost" id="go-resume" hidden>Reprendre ma partie en cours</button>
+  <details>
+    <summary>Les règles</summary>
+    <ol>
+      <li>Tout le monde reçoit le même mot… sauf l'<b>imposteur</b>, qui a un mot proche. Il ne sait pas qu'il est l'imposteur !</li>
+      <li>Option <b>Mister White</b> : il n'a aucun mot et doit bluffer.</li>
+      <li>Chacun son tour, dites <b>un seul mot</b> en rapport avec votre mot. Ni trop clair (l'imposteur comprendrait), ni trop flou (on vous soupçonnerait).</li>
+      <li>Après un ou deux tours, votez tous ensemble en pointant du doigt la personne suspecte. Le plus désigné est éliminé.</li>
+      <li>Les civils gagnent s'ils éliminent tous les imposteurs. Mister White éliminé peut encore gagner s'il devine le mot des civils.</li>
+      <li>Pour rejouer, tout le monde appuie sur <b>Manche suivante</b> : nouveaux mots, nouveaux rôles, même code.</li>
+    </ol>
+  </details>
+</section>
+
+<!-- CRÉER -->
+<section class="view" id="v-create">
+  <h2>Nouvelle partie</h2>
+  <div class="field row"><div><div class="lbl">Joueurs</div><div class="hint">Tous ceux autour de la table</div></div>
+    <div class="step"><button data-s="p" data-d="-1" aria-label="Moins de joueurs">−</button><output id="o-p">5</output><button data-s="p" data-d="1" aria-label="Plus de joueurs">+</button></div></div>
+  <div class="field row"><div><div class="lbl">Imposteurs</div><div class="hint" id="h-i">Ils ont un mot proche</div></div>
+    <div class="step"><button data-s="i" data-d="-1" aria-label="Moins d'imposteurs">−</button><output id="o-i">1</output><button data-s="i" data-d="1" aria-label="Plus d'imposteurs">+</button></div></div>
+  <div class="field row"><div><div class="lbl">Mister White</div><div class="hint">Un joueur sans aucun mot</div></div>
+    <button class="switch" id="sw-w" role="switch" aria-checked="false" aria-label="Mister White"></button></div>
+  <div class="field"><div class="lbl">Thème des mots</div><div class="chips" id="cats"></div></div>
+  <button class="btn main" id="do-create">Lancer la partie</button>
+  <button class="btn ghost" data-back>Retour</button>
+</section>
+
+<!-- CODE À PARTAGER -->
+<section class="view" id="v-share">
+  <h2>Donnez ce code aux autres</h2>
+  <div class="code" id="share-code">------</div>
+  <p class="hint" style="text-align:center" id="share-info"></p>
+  <button class="btn" id="copy-link">Copier le lien de la partie</button>
+  <p class="hint" style="text-align:center" id="copy-msg"></p>
+  <button class="btn main" id="to-pick">Choisir mon numéro</button>
+</section>
+
+<!-- REJOINDRE -->
+<section class="view" id="v-join">
+  <h2>Entrer le code</h2>
+  <input class="codein" id="code-in" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123" aria-label="Code de la partie">
+  <p class="err" id="join-err"></p>
+  <button class="btn main" id="do-join">Rejoindre</button>
+  <button class="btn ghost" data-back>Retour</button>
+</section>
+
+<!-- NUMÉRO -->
+<section class="view" id="v-pick">
+  <h2>Quel est ton numéro ?</h2>
+  <p class="hint">Mettez-vous d'accord avant : par exemple dans l'ordre autour de la table. Chacun prend un numéro différent.</p>
+  <div class="grid" id="nums"></div>
+  <button class="btn ghost" data-back>Retour</button>
+</section>
+
+<!-- CARTE -->
+<section class="view" id="v-card">
+  <div class="meta"><span class="pill" id="c-round">Manche 1</span><span class="hint" id="c-code"></span></div>
+  <button class="card" id="card" aria-live="polite"></button>
+  <div class="note" id="c-start"></div>
+  <div class="two">
+    <button class="btn main" id="next-round">Manche suivante</button>
+    <button class="btn" id="show-res">Résultats</button>
+  </div>
+  <div class="note" id="res" hidden></div>
+  <button class="btn ghost" id="change-num">Changer de numéro</button>
+  <button class="btn ghost" id="quit">Quitter la partie</button>
+</section>
+</div>
+
+<script>
+{
+const CATS = {
+"Animaux":[["Chat","Chien"],["Lion","Tigre"],["Loup","Renard"],["Cheval","Âne"],["Dauphin","Requin"],["Abeille","Guêpe"],["Crocodile","Alligator"],["Lapin","Lièvre"],["Pingouin","Manchot"],["Hibou","Chouette"],["Grenouille","Crapaud"],["Papillon","Libellule"],["Vache","Taureau"],["Mouton","Chèvre"],["Escargot","Limace"],["Aigle","Faucon"],["Souris","Hamster"],["Baleine","Orque"],["Poule","Canard"],["Singe","Gorille"],["Zèbre","Girafe"],["Tortue","Hérisson"],["Fourmi","Araignée"],["Ours","Panda"]],
+"Nourriture":[["Pizza","Quiche"],["Croissant","Pain au chocolat"],["Crêpe","Gaufre"],["Fromage","Yaourt"],["Frites","Chips"],["Pomme","Poire"],["Citron","Orange"],["Fraise","Framboise"],["Café","Thé"],["Chocolat","Caramel"],["Hamburger","Sandwich"],["Pâtes","Riz"],["Glace","Sorbet"],["Raclette","Fondue"],["Ketchup","Mayonnaise"],["Beurre","Confiture"],["Tomate","Poivron"],["Carotte","Radis"],["Sushi","Kebab"],["Soupe","Purée"],["Bonbon","Sucette"],["Gâteau","Tarte"],["Jus d'orange","Limonade"],["Omelette","Œuf au plat"],["Baguette","Brioche"]],
+"Maison & objets":[["Lit","Canapé"],["Fourchette","Cuillère"],["Télévision","Ordinateur"],["Brosse à dents","Peigne"],["Douche","Baignoire"],["Frigo","Congélateur"],["Lampe","Bougie"],["Oreiller","Couette"],["Chaussette","Chausson"],["Parapluie","Imperméable"],["Clé","Cadenas"],["Miroir","Fenêtre"],["Stylo","Crayon"],["Ciseaux","Couteau"],["Montre","Réveil"],["Sac à dos","Valise"],["Téléphone","Tablette"],["Lunettes","Lunettes de soleil"],["Chaise","Tabouret"],["Aspirateur","Balai"],["Casserole","Poêle"],["Savon","Shampoing"],["Bonnet","Casquette"],["Écharpe","Cravate"]],
+"Loisirs & sports":[["Football","Rugby"],["Tennis","Badminton"],["Piscine","Plage"],["Vélo","Trottinette"],["Ski","Snowboard"],["Basket","Handball"],["Échecs","Dames"],["Cartes","Dés"],["Guitare","Piano"],["Cinéma","Théâtre"],["Danse","Gym"],["Karaté","Judo"],["Pêche","Chasse"],["Camping","Randonnée"],["Bowling","Billard"],["Jeu vidéo","Jeu de société"],["Roller","Skateboard"],["Peinture","Dessin"],["Puzzle","Lego"],["Cirque","Zoo"],["Karaoké","Concert"],["Natation","Plongée"],["Golf","Minigolf"],["Manège","Toboggan"]],
+"Lieux & voyages":[["Plage","Montagne"],["Avion","Hélicoptère"],["Train","Métro"],["Bateau","Sous-marin"],["Hôtel","Camping"],["Paris","Londres"],["Italie","Espagne"],["École","Collège"],["Hôpital","Pharmacie"],["Supermarché","Marché"],["Château","Palais"],["Forêt","Jungle"],["Désert","Savane"],["Île","Presqu'île"],["Boulangerie","Pâtisserie"],["Aéroport","Gare"],["Musée","Bibliothèque"],["Restaurant","Cantine"],["Volcan","Montagne"],["Lac","Rivière"],["Voiture","Camion"],["Parc","Jardin"],["Église","Mairie"],["Grotte","Tunnel"]],
+"Personnes & métiers":[["Médecin","Infirmier"],["Pompier","Policier"],["Boulanger","Pâtissier"],["Professeur","Directeur"],["Pilote","Hôtesse de l'air"],["Cuisinier","Serveur"],["Grand-père","Grand-mère"],["Frère","Cousin"],["Bébé","Enfant"],["Roi","Président"],["Pirate","Viking"],["Sorcière","Fée"],["Chevalier","Princesse"],["Astronaute","Extraterrestre"],["Facteur","Livreur"],["Coiffeur","Maquilleur"],["Fermier","Jardinier"],["Dentiste","Vétérinaire"],["Chanteur","Musicien"],["Footballeur","Arbitre"],["Clown","Magicien"],["Vampire","Zombie"],["Robot","Cyborg"],["Détective","Espion"]],
+"Fêtes & culture":[["Noël","Anniversaire"],["Père Noël","Lutin"],["Sapin","Guirlande"],["Cadeau","Surprise"],["Halloween","Carnaval"],["Pâques","Chandeleur"],["Mariage","Baptême"],["Feu d'artifice","Pétard"],["Ballon","Confetti"],["Dragon","Dinosaure"],["Fantôme","Squelette"],["Licorne","Pégase"],["Super-héros","Méchant"],["Dessin animé","Film"],["Livre","Bande dessinée"],["Photo","Selfie"],["Vacances","Week-end"],["Été","Printemps"],["Neige","Pluie"],["Soleil","Lune"],["Étoile","Planète"],["Arc-en-ciel","Orage"],["Trésor","Carte au trésor"],["Bonhomme de neige","Igloo"]]
+};
+const CAT_NAMES = ["Tous les thèmes", ...Object.keys(CATS)];
+const ALPH = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; // 32 caractères, sans 0/O/1/I
+const $ = id => document.getElementById(id);
+const store = {get(){try{return JSON.parse(localStorage.getItem("imposteur")||"null")}catch(e){return null}},
+  set(v){try{localStorage.setItem("imposteur",JSON.stringify(v))}catch(e){}},clear(){try{localStorage.removeItem("imposteur")}catch(e){}}};
+
+// --- hasard reproductible : même code = mêmes tirages sur tous les téléphones
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function shuffle(arr,r){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+function encode(g){let n=g.seed;n=n*8+g.cat;n=n*2+(g.w?1:0);n=n*4+(g.i-1);n=n*16+(g.p-3);let s="";for(let k=0;k<6;k++){s=ALPH[n%32]+s;n=Math.floor(n/32)}return s}
+function decode(code){code=code.toUpperCase().replace(/[^0-9A-Z]/g,"").replace(/O/g,"0").replace(/I/g,"1");if(code.length!==6)return null;let n=0;for(const c of code){const v=ALPH.indexOf(c);if(v<0)return null;n=n*32+v}
+  const p=n%16+3;n=Math.floor(n/16);const i=n%4+1;n=Math.floor(n/4);const w=n%2===1;n=Math.floor(n/2);const cat=n%8;const seed=Math.floor(n/8);
+  if(cat>=CAT_NAMES.length||!valid(p,i,w))return null;return{p,i,w,cat,seed,code}}
+function valid(p,i,w){return i+(w?1:0)<p/2||(p===3&&i===1&&!w)}
+function maxImp(p,w){let m=1;for(let k=1;k<=4;k++)if(valid(p,k,w))m=k;return m}
+
+function deal(g,round){
+  const pool=g.cat===0?Object.values(CATS).flat():CATS[CAT_NAMES[g.cat]];
+  const order=shuffle(pool.map((_,k)=>k),rng(g.seed*7+13));
+  const r=rng((g.seed*1009+round*7919)^0x5bd1e995);
+  const pair=pool[order[(round-1)%order.length]];
+  const flip=r()<.5;const civil=flip?pair[0]:pair[1];const imp=flip?pair[1]:pair[0];
+  const seats=shuffle([...Array(g.p).keys()].map(x=>x+1),r);
+  const roles={};seats.forEach((s,k)=>roles[s]=k<g.i?"imp":(k===g.i&&g.w?"white":"civil"));
+  const canStart=[...Array(g.p).keys()].map(x=>x+1).filter(s=>roles[s]!=="white");
+  const starter=canStart[Math.floor(r()*canStart.length)];
+  return{civil,imp,roles,starter}
+}
+
+// --- navigation
+let game=null,me=null,round=1,open=false,resArmed=false;
+function show(v){document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));window.scrollTo(0,0)}
+const history=[];function go(v){history.push(document.querySelector(".view.on").id.slice(2));show(v)}
+document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>show(history.pop()||"home"));
+$("home-link").onclick=()=>{refreshHome();show("home")};
+function refreshHome(){$("go-resume").hidden=!store.get()}
+
+// --- création
+const cfg={p:5,i:1,w:false,cat:0};
+$("cats").innerHTML=CAT_NAMES.map((n,k)=>`<button class="chip" data-c="${k}" aria-pressed="${k===0}">${n}</button>`).join("");
+$("cats").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;cfg.cat=+b.dataset.c;$("cats").querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed",c===b))};
+function drawCfg(){cfg.i=Math.min(cfg.i,maxImp(cfg.p,cfg.w));if(cfg.p<5&&cfg.w){cfg.w=false}
+  $("o-p").textContent=cfg.p;$("o-i").textContent=cfg.i;$("sw-w").setAttribute("aria-checked",cfg.w);
+  $("h-i").textContent=cfg.i>1?"Ils ont un mot proche":"Il a un mot proche"}
+document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{const d=+b.dataset.d;
+  if(b.dataset.s==="p")cfg.p=Math.max(3,Math.min(18,cfg.p+d));else cfg.i=Math.max(1,Math.min(maxImp(cfg.p,cfg.w),cfg.i+d));drawCfg()});
+$("sw-w").onclick=()=>{if(!cfg.w&&cfg.p<5){$("sw-w").animate([{transform:"translateX(-4px)"},{transform:"translateX(4px)"},{transform:"none"}],200);return}cfg.w=!cfg.w;drawCfg()};
+$("go-create").onclick=()=>{drawCfg();go("create")};
+$("do-create").onclick=()=>{
+  const seed=Math.floor(Math.random()*(1<<20));
+  game=decode(encode({...cfg,seed}));round=1;
+  $("share-code").textContent=game.code.slice(0,3)+" "+game.code.slice(3);
+  $("share-info").textContent=summary(game);$("copy-msg").textContent="";
+  go("share")};
+function summary(g){return`${g.p} joueurs · ${g.i} imposteur${g.i>1?"s":""}${g.w?" · Mister White":""} · ${CAT_NAMES[g.cat]}`}
+$("copy-link").onclick=async()=>{const url=location.href.split("#")[0]+"#"+game.code;
+  try{await navigator.clipboard.writeText(url);$("copy-msg").textContent="Lien copié ! Envoie-le sur le groupe de la famille."}
+  catch(e){$("copy-msg").textContent="Copie impossible ici : partage simplement le code "+game.code}};
+$("to-pick").onclick=()=>{drawNums();go("pick")};
+
+// --- rejoindre
+$("go-join").onclick=()=>{$("join-err").textContent="";go("join");setTimeout(()=>$("code-in").focus(),50)};
+function tryJoin(code){const g=decode(code);if(!g){$("join-err").textContent="Ce code ne marche pas. Vérifie les lettres.";return false}
+  game=g;round=1;drawNums();return true}
+$("do-join").onclick=()=>{if(tryJoin($("code-in").value))go("pick")};
+$("code-in").onkeydown=e=>{if(e.key==="Enter")$("do-join").click()};
+$("go-resume").onclick=()=>{const s=store.get();if(!s)return;game=decode(s.code);me=s.me;round=s.round||1;if(game){history.length=0;drawCard();show("card")}};
+
+function drawNums(){$("nums").innerHTML=[...Array(game.p).keys()].map(k=>`<button class="num" data-n="${k+1}">${k+1}</button>`).join("")}
+$("nums").onclick=e=>{const b=e.target.closest(".num");if(!b)return;me=+b.dataset.n;open=false;save();history.length=0;drawCard();show("card")};
+
+// --- carte
+function save(){store.set({code:game.code,me,round})}
+function drawCard(){
+  const d=deal(game,round);const role=d.roles[me];
+  $("c-round").textContent="Manche "+round;$("c-code").textContent="Code "+game.code+" · "+game.p+" joueurs";
+  const c=$("card");c.classList.toggle("open",open);c.classList.toggle("white",role==="white");
+  if(!open)c.innerHTML=`<div><div class="wax">${me}</div><div class="who">Joueur ${me}</div><div class="w">Mot secret</div><div class="tap">Cache ton écran, puis touche la carte</div></div>`;
+  else if(role==="white")c.innerHTML=`<div><div class="who">Joueur ${me}</div><div class="w">Mister White</div><div class="tap">Tu n'as pas de mot. Écoute les autres et bluffe !<br>Touche pour cacher</div></div>`;
+  else c.innerHTML=`<div><div class="who">Joueur ${me} · ton mot</div><div class="w">${role==="imp"?d.imp:d.civil}</div><div class="tap">Touche pour cacher</div></div>`;
+  $("c-start").innerHTML=`C'est le <b>joueur ${d.starter}</b> qui commence, puis on tourne dans l'ordre des numéros.`;
+  resArmed=false;$("show-res").textContent="Résultats";$("res").hidden=true;
+}
+$("card").onclick=()=>{open=!open;drawCard()};
+$("next-round").onclick=()=>{round++;open=false;save();drawCard();
+  $("c-round").animate([{transform:"scale(1.25)"},{transform:"none"}],{duration:350})};
+$("show-res").onclick=()=>{
+  if(!resArmed){resArmed=true;$("show-res").textContent="Sûr ? Touche encore";return}
+  const d=deal(game,round);
+  const rows=[...Array(game.p).keys()].map(k=>{const s=k+1,r=d.roles[s];
+    const t=r==="imp"?`<span class="tag i">Imposteur · ${d.imp}</span>`:r==="white"?`<span class="tag m">Mister White</span>`:`<span class="tag">${d.civil}</span>`;
+    return`<li><span>Joueur ${s}${s===me?" (toi)":""}</span>${t}</li>`}).join("");
+  $("res").innerHTML=`<div>Mot des civils : <b>${d.civil}</b><br>Mot de l'imposteur : <b>${d.imp}</b></div><ul class="res">${rows}</ul>`;
+  $("res").hidden=false;$("show-res").textContent="Résultats";resArmed=false;$("res").scrollIntoView({behavior:"smooth",block:"start"})};
+$("change-num").onclick=()=>{drawNums();go("pick")};
+$("quit").onclick=()=>{store.clear();game=null;me=null;refreshHome();history.length=0;show("home")};
+
+// --- lien direct #CODE
+function fromHash(){const h=location.hash.slice(1);if(h&&decode(h)){if(tryJoin(h)){history.length=0;show("pick")}}}
+refreshHome();fromHash();window.addEventListener("hashchange",fromHash);
+}
+</script>
+</body>
+</html>
